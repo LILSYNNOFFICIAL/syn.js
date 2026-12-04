@@ -52,24 +52,44 @@ The UI reports a smoothed frame-interval estimate and rough scene counters. Thes
 
 Do not compare numbers across framework adapters as though they were the same metric.
 
-## Known scope limits
+## Current implementation and scope limits
 
+- Both adapters load the same local GLB fixture through their respective loaders. The app now fails visibly if a loader returns no renderable mesh.
+- The renderer selector exercises Three.js `WebGPURenderer` and Babylon.js. Babylon attempts WebGPU when exposed and falls back to its WebGL engine if initialization fails.
 - Native WebGPU is capability-probed but does not yet render the shared scene. A custom native WebGPU renderer would be a separate implementation with a substantial shader, buffer, camera, and resource-management workload.
-- GLB loading, texture environment maps, deterministic scripted camera paths, and standardized benchmark automation are not included in this first slice.
-- WebGPU-to-WebGL fallback paths are not feature-identical by definition and must be tested explicitly.
-- No mobile or older-device tests have been run by adding this harness.
+- The implementations are similar but not pixel-identical. Their counters are not directly comparable.
+- No physical mobile/older-device tests, GPU timer measurements, memory profiles, or controlled performance benchmarks have been completed.
 - This app is not a distributable SYN.js runtime and does not define the final public engine API.
+
+## Automated browser smoke test
+
+The Playwright test runs against the production Vite preview in Chromium with WebGPU deliberately hidden and SwiftShader-backed WebGL2 enabled. It verifies that:
+- WebGL2 is available in the test browser.
+- Three.js initializes through its WebGL2 fallback and loads a renderable mesh from the shared GLB fixture.
+- Babylon.js initializes its WebGL2 engine and loads a renderable mesh from the same fixture.
+- Switching between adapters and back does not produce uncaught page errors.
+
+This is a headless Chromium compatibility smoke test, not physical-device validation or a performance benchmark. It does not establish WebGPU operation.
+
+Run locally after building:
+
+```bash
+npm run build
+npx playwright install chromium
+npm run test:browser
+```
+
+CI installs Chromium with its system dependencies and runs the same test after the production build.
 
 ## Next validation work
 
-1. Install dependencies and generate/commit the lockfile using the selected supported Node version.
-2. Run the production build and resolve any compile errors.
-3. Test both adapters in a current desktop browser with WebGPU enabled and with WebGPU disabled/forced fallback.
-4. Test a mobile browser/device and record exact device, OS, browser, GPU, viewport, and outcomes.
-5. Add GLB loading through equivalent loader paths and use one identical local GLB file.
-6. Build a standardized benchmark protocol and record CPU/GPU frame time, startup, bundle, and memory independently.
-7. Implement a native WebGPU baseline only if it is scoped to a comparable scene and can be maintained fairly.
-8. Update ADR-0001 only when the evidence is sufficient.
+1. Confirm the new Playwright smoke test passes in GitHub Actions.
+2. Run the lab in a current desktop browser with WebGPU enabled and record the actual backend selected by each adapter.
+3. Repeat on a desktop with WebGPU disabled to verify fallback behavior outside headless CI.
+4. Test a physical mobile device and record exact device, OS, browser, GPU, viewport, and outcomes.
+5. Build a standardized benchmark protocol and record CPU/GPU frame time, startup, bundle, and memory independently.
+6. Implement a native WebGPU baseline only if it can be scoped to a comparable scene and maintained fairly.
+7. Update ADR-0001 only when the evidence is sufficient.
 
 ## Current dependency pins
 
@@ -127,3 +147,12 @@ On the resulting GitHub Actions build artifact for commit `814ac3f8`:
 CI completed successfully, including source archive download, dependency installation, production build, and artifact upload: [run 47429066890](https://github.com/LILSYNNOFFICIAL/syn.js/actions/runs/47429066890). The artifact includes `dist/` and the generated `package-lock.json` and is retained for seven days.
 
 Next, profile selected-renderer download waterfalls and verify both loaders in a real browser before making runtime size or compatibility claims.
+
+
+## Playwright browser smoke-test addition — 2026-12-04
+
+- Added a Chromium browser test that forces the WebGL2 compatibility path for both framework adapters.
+- The application records a `data-glb-loaded` state only after each loader has returned at least one renderable mesh; Babylon also disposes its scene and engine if fixture retrieval or parsing fails.
+- CI now installs Playwright Chromium and runs `npm run test:browser` after the production build.
+- The test result is pending the GitHub Actions run triggered by these commits. Do not treat browser validation as passed until that run completes successfully.
+- Headless CI coverage does not replace a real desktop browser test, a physical mobile-device test, WebGPU-specific validation, or controlled performance measurement.
