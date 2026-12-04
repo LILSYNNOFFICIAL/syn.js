@@ -29,7 +29,6 @@ let active = null;
 let frameSamples = [];
 let lastFrame = 0;
 let lastStats = 0;
-let disposed = false;
 
 function setStatus(message, backend = 'INITIALIZING') {
   statusMessage.textContent = message;
@@ -124,10 +123,14 @@ async function startThree() {
   renderer.shadowMap.enabled = false;
   stage.replaceChildren(renderer.domElement);
   setStatus('Initializing Three.js WebGPU renderer with automatic WebGL2 fallback…');
-  await renderer.init();
+  try {
+    await renderer.init();
+  } catch (error) {
+    renderer.dispose();
+    throw error;
+  }
   const backend = renderer.backend?.isWebGPUBackend ? 'WEBGPU' : 'THREE.JS';
   setStatus('Scene running. Drag to rotate with pointer; auto-animation is enabled.', backend);
-  let raf = 0;
   let pointerDown = false;
   let previousX = 0;
   const onDown = (event) => { pointerDown = true; previousX = event.clientX; };
@@ -175,7 +178,6 @@ async function startThree() {
         }
       });
       renderer.dispose();
-      cancelAnimationFrame(raf);
     }
   };
 }
@@ -187,14 +189,14 @@ async function startBabylon() {
   let engine;
   let backend = 'BABYLON WEBGL2';
   if (navigator.gpu) {
+    const webgpuEngine = new WebGPUEngine(canvas, { antialias: true, adaptToDeviceRatio: true });
     try {
-      const webgpuEngine = new WebGPUEngine(canvas, { antialias: true, adaptToDeviceRatio: true });
       await webgpuEngine.initAsync();
       engine = webgpuEngine;
       backend = 'BABYLON WEBGPU';
     } catch (error) {
       console.warn('Babylon WebGPU initialization failed; trying WebGL2.', error);
-      engine?.dispose();
+      webgpuEngine.dispose();
     }
   }
   if (!engine) {
@@ -263,11 +265,14 @@ async function startBabylon() {
     updateStats(time, scene.getActiveMeshes().length, scene.meshes.length);
   });
   const onResize = () => engine.resize();
+  const resizeObserver = new ResizeObserver(onResize);
+  resizeObserver.observe(stage);
   window.addEventListener('resize', onResize);
   return {
     dispose() {
       engine.stopRenderLoop();
       window.removeEventListener('resize', onResize);
+      resizeObserver.disconnect();
       camera.detachControl();
       scene.dispose();
       engine.dispose();
@@ -280,7 +285,6 @@ async function restart() {
     active.dispose();
     active = null;
   }
-  disposed = false;
   clearError();
   resetMetrics();
   stage.replaceChildren();
