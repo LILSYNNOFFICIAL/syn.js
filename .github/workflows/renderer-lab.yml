@@ -15,10 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # Check the source branch directly. The synthetic pull/<number>/merge
-          # ref can disappear while a draft PR is being updated, causing checkout
-          # to fail before dependency installation or the build can run.
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          # Fetch the branch ref rather than asking Git to fetch an API-created
+          # commit SHA directly. This avoids "couldn't find remote ref <sha>"
+          # on the renderer-lab branch's push workflow.
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+          fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
