@@ -1,0 +1,47 @@
+import { expect, test } from '@playwright/test';
+
+test('both adapters render the shared GLB fixture through WebGL2 fallback', async ({ page }) => {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+
+  // Force the compatibility path so this test does not depend on WebGPU
+  // availability on the hosted CI runner.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', {
+      configurable: true,
+      value: undefined
+    });
+  });
+
+  await page.goto('/');
+  const webgl2Available = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    const context = canvas.getContext('webgl2');
+    context?.getExtension('WEBGL_lose_context')?.loseContext();
+    return Boolean(context);
+  });
+  expect(webgl2Available, 'Chromium must expose WebGL2 for this fallback test').toBe(true);
+
+  const stage = page.locator('#stage');
+  const status = page.locator('#status-message');
+  const backend = page.locator('#backend-badge');
+  const canvas = stage.locator('canvas');
+
+  await expect(status).toContainText('Scene and shared GLB fixture loaded');
+  await expect(stage).toHaveAttribute('data-glb-loaded', 'true');
+  await expect(canvas).toBeVisible();
+  await expect(backend).toHaveText('THREE.JS');
+
+  await page.locator('#renderer-select').selectOption('babylon');
+  await expect(status).toContainText('Scene and shared GLB fixture loaded');
+  await expect(stage).toHaveAttribute('data-glb-loaded', 'true');
+  await expect(canvas).toBeVisible();
+  await expect(backend).toHaveText('BABYLON WEBGL2');
+
+  await page.locator('#renderer-select').selectOption('three');
+  await expect(status).toContainText('Scene and shared GLB fixture loaded');
+  await expect(stage).toHaveAttribute('data-glb-loaded', 'true');
+  await expect(canvas).toBeVisible();
+
+  expect(pageErrors).toEqual([]);
+});
