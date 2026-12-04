@@ -33,12 +33,13 @@ test('both adapters render the shared GLB fixture through WebGL2 fallback', asyn
   await expect(backend).toHaveText('THREE.JS');
 
   await page.locator('#renderer-select').selectOption('babylon');
+  await expect(backend).toHaveText('BABYLON WEBGL2', { timeout: 90_000 });
   await expect(status).toContainText('Scene and shared GLB fixture loaded');
   await expect(stage).toHaveAttribute('data-glb-loaded', 'true');
   await expect(canvas).toBeVisible();
-  await expect(backend).toHaveText('BABYLON WEBGL2');
 
   await page.locator('#renderer-select').selectOption('three');
+  await expect(backend).toHaveText('THREE.JS', { timeout: 90_000 });
   await expect(status).toContainText('Scene and shared GLB fixture loaded');
   await expect(stage).toHaveAttribute('data-glb-loaded', 'true');
   await expect(canvas).toBeVisible();
