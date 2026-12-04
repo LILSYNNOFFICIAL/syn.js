@@ -98,3 +98,15 @@ The GitHub Actions job log identified the earlier checkout failure precisely: `a
 A subsequent job log showed the underlying incompatibility: `fatal: mismatched algorithms: client sha1; server sha256`. The repository uses Git's SHA-256 object format, while the hosted checkout action initialized a SHA-1 worktree. Changing the checkout ref to a branch name exposed this object-format mismatch; it did not solve it.
 
 The workflow now avoids Git checkout entirely. It downloads the exact source archive for the push commit or pull-request head SHA through the GitHub REST API, unpacks it into the workspace, then runs the Node setup, dependency installation, and Vite build. This is sufficient for the current build workflow, which does not need Git history. A new CI run must confirm that archive download, install, and build all succeed.
+
+
+## Shared GLB fixture — 2026-12-04
+
+The lab now loads one shared glTF 2.0 binary fixture in both adapters. The fixture is a small metallic-blue cube with embedded geometry and PBR material data. It is stored in the repository as base64 text at `public/assets/synjs-sample.glb.b64` because the available repository file-writing interface accepts UTF-8 text; the browser decodes those exact bytes before passing them to the loaders.
+
+- Three.js uses `GLTFLoader.parseAsync(ArrayBuffer, basePath)`.
+- Babylon.js uses its glTF loader plugin and `AppendSceneAsync(blobUrl, scene, { pluginExtension: '.glb' })`.
+- The decoded fixture header was checked: GLB magic `0x46546c67`, container version 2, declared file length 1,572 bytes, matching the decoded byte count.
+- This validates the fixture's outer GLB header and ensures both adapters receive the same bytes. It does not prove either loader successfully rendered the model until the browser test is run.
+
+The fixture is a loader smoke-test asset, not a representative production benchmark model. CI build results for the commits adding the fixture and loaders are pending at the time of this note.
