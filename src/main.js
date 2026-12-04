@@ -27,6 +27,7 @@ const metrics = {
 };
 
 let active = null;
+let rendererGeneration = 0;
 let frameSamples = [];
 let lastFrame = 0;
 let lastStats = 0;
@@ -121,6 +122,16 @@ function addThreeScene(scene) {
   return { camera, sphere, box, torus };
 }
 
+function disposeThreeScene(scene) {
+  scene.traverse((object) => {
+    if (object.geometry) object.geometry.dispose();
+    if (object.material) {
+      const materials = Array.isArray(object.material) ? object.material : [object.material];
+      materials.forEach((entry) => entry.dispose());
+    }
+  });
+}
+
 async function startThree() {
   const scene = new THREE.Scene();
   const objects = addThreeScene(scene);
@@ -133,6 +144,7 @@ async function startThree() {
   try {
     await renderer.init();
   } catch (error) {
+    disposeThreeScene(scene);
     renderer.dispose();
     throw error;
   }
@@ -177,13 +189,7 @@ async function startThree() {
       renderer.domElement.removeEventListener('pointerdown', onDown);
       renderer.domElement.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
-      scene.traverse((object) => {
-        if (object.geometry) object.geometry.dispose();
-        if (object.material) {
-          const materials = Array.isArray(object.material) ? object.material : [object.material];
-          materials.forEach((entry) => entry.dispose());
-        }
-      });
+      disposeThreeScene(scene);
       renderer.dispose();
     }
   };
@@ -291,6 +297,7 @@ async function startBabylon() {
 }
 
 async function restart() {
+  const generation = ++rendererGeneration;
   if (active) {
     active.dispose();
     active = null;
@@ -298,9 +305,19 @@ async function restart() {
   clearError();
   resetMetrics();
   stage.replaceChildren();
+
   try {
-    active = rendererSelect.value === 'babylon' ? await startBabylon() : await startThree();
+    const next = rendererSelect.value === 'babylon' ? await startBabylon() : await startThree();
+    // A renderer can finish asynchronous initialization after the user has
+    // already selected another backend. Dispose stale instances immediately.
+    if (generation !== rendererGeneration) {
+      next.dispose();
+      return;
+    }
+    active = next;
   } catch (error) {
+    // Ignore errors from an initialization attempt superseded by a newer one.
+    if (generation !== rendererGeneration) return;
     console.error(error);
     showError(error);
   }
@@ -308,8 +325,9 @@ async function restart() {
 rendererSelect.addEventListener('change', restart);
 resetButton.addEventListener('click', restart);
 window.addEventListener('beforeunload', () => {
-  disposed = true;
+  rendererGeneration += 1;
   active?.dispose();
+  active = null;
 });
 checkCapabilities();
 restart();
