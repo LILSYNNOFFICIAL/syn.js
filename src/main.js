@@ -1,20 +1,4 @@
 import './styles.css';
-import * as THREE from 'three';
-import { WebGPURenderer } from 'three/webgpu';
-import { Engine as BabylonEngine } from '@babylonjs/core/Engines/engine.js';
-import { WebGPUEngine } from '@babylonjs/core/Engines/webgpuEngine.js';
-import { Scene as BabylonScene } from '@babylonjs/core/scene.js';
-import { ArcRotateCamera } from '@babylonjs/core/Cameras/arcRotateCamera.js';
-import { Vector3 as BabylonVector3, Color4, Color3 } from '@babylonjs/core/Maths/math.js';
-import { HemisphericLight } from '@babylonjs/core/Lights/hemisphericLight.js';
-import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight.js';
-import { PointLight } from '@babylonjs/core/Lights/pointLight.js';
-import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
-import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
-import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
-import { AppendSceneAsync } from '@babylonjs/core/Loading/sceneLoader.js';
-import '@babylonjs/loaders/glTF/index.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const stage = document.querySelector('#stage');
 const rendererSelect = document.querySelector('#renderer-select');
@@ -94,7 +78,7 @@ async function loadSampleGlbBytes() {
   return bytes.buffer;
 }
 
-function addThreeScene(scene) {
+function addThreeScene(scene, THREE) {
   scene.background = new THREE.Color(0x0b1428);
   scene.fog = new THREE.Fog(0x0b1428, 15, 38);
   const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100);
@@ -148,8 +132,14 @@ function disposeThreeScene(scene) {
 }
 
 async function startThree() {
+  // Load only the selected renderer so the initial application bundle stays small.
+  const [THREE, { WebGPURenderer }, { GLTFLoader }] = await Promise.all([
+    import('three'),
+    import('three/webgpu'),
+    import('three/addons/loaders/GLTFLoader.js')
+  ]);
   const scene = new THREE.Scene();
-  const objects = addThreeScene(scene);
+  const objects = addThreeScene(scene, THREE);
   try {
     const assetBytes = await loadSampleGlbBytes();
     const gltf = await new GLTFLoader().parseAsync(assetBytes, '/assets/');
@@ -222,6 +212,35 @@ async function startThree() {
 }
 
 async function startBabylon() {
+  // Babylon's substantial engine modules are split into on-demand chunks.
+  const [
+    { Engine: BabylonEngine },
+    { WebGPUEngine },
+    { Scene: BabylonScene },
+    { ArcRotateCamera },
+    { Vector3: BabylonVector3, Color4, Color3 },
+    { HemisphericLight },
+    { DirectionalLight },
+    { PointLight },
+    { PBRMaterial },
+    { MeshBuilder },
+    { ShadowGenerator },
+    { AppendSceneAsync }
+  ] = await Promise.all([
+    import('@babylonjs/core/Engines/engine.js'),
+    import('@babylonjs/core/Engines/webgpuEngine.js'),
+    import('@babylonjs/core/scene.js'),
+    import('@babylonjs/core/Cameras/arcRotateCamera.js'),
+    import('@babylonjs/core/Maths/math.js'),
+    import('@babylonjs/core/Lights/hemisphericLight.js'),
+    import('@babylonjs/core/Lights/directionalLight.js'),
+    import('@babylonjs/core/Lights/pointLight.js'),
+    import('@babylonjs/core/Materials/PBR/pbrMaterial.js'),
+    import('@babylonjs/core/Meshes/meshBuilder.js'),
+    import('@babylonjs/core/Lights/Shadows/shadowGenerator.js'),
+    import('@babylonjs/core/Loading/sceneLoader.js'),
+    import('@babylonjs/loaders/glTF/index.js')
+  ]);
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-label', 'Babylon.js comparison scene');
   stage.replaceChildren(canvas);
