@@ -13,13 +13,25 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # Fetch the branch ref rather than asking Git to fetch an API-created
-          # commit SHA directly. This avoids "couldn't find remote ref <sha>"
-          # on the renderer-lab branch's push workflow.
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
-          fetch-depth: 1
+      # This repository uses Git's SHA-256 object format. actions/checkout
+      # initializes a SHA-1 worktree and cannot fetch this repository format.
+      # Download the GitHub source archive instead; the build does not need .git.
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          curl --fail --location --retry 3 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/zipball/$SOURCE_REF" \
+            --output "$RUNNER_TEMP/synjs-source.zip"
+          mkdir -p "$RUNNER_TEMP/synjs-source"
+          unzip -q "$RUNNER_TEMP/synjs-source.zip" -d "$RUNNER_TEMP/synjs-source"
+          source_dir="$(find "$RUNNER_TEMP/synjs-source" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$source_dir"
+          cp -a "$source_dir"/. "$GITHUB_WORKSPACE"/
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
