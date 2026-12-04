@@ -143,10 +143,18 @@ async function startThree() {
   try {
     const assetBytes = await loadSampleGlbBytes();
     const gltf = await new GLTFLoader().parseAsync(assetBytes, '/assets/');
+    let fixtureMeshCount = 0;
+    gltf.scene.traverse((object) => {
+      if (object.isMesh) fixtureMeshCount += 1;
+    });
+    if (fixtureMeshCount === 0) {
+      throw new Error('Three.js loaded the GLB container but found no renderable mesh.');
+    }
     gltf.scene.name = 'SYN.js shared GLB fixture';
     gltf.scene.position.set(0, 0.15, 3.2);
     gltf.scene.scale.setScalar(0.68);
     scene.add(gltf.scene);
+    stage.dataset.glbLoaded = 'true';
   } catch (error) {
     disposeThreeScene(scene);
     throw error;
@@ -316,23 +324,31 @@ async function startBabylon() {
   shadows.addShadowCaster(box);
   shadows.addShadowCaster(torus);
   floor.receiveShadows = true;
-  const assetBytes = await loadSampleGlbBytes();
-  const assetBlobUrl = URL.createObjectURL(new Blob([assetBytes], { type: 'model/gltf-binary' }));
+  const meshesBeforeFixture = scene.meshes.length;
+  let assetBlobUrl;
   try {
+    const assetBytes = await loadSampleGlbBytes();
+    assetBlobUrl = URL.createObjectURL(new Blob([assetBytes], { type: 'model/gltf-binary' }));
     await AppendSceneAsync(assetBlobUrl, scene, { pluginExtension: '.glb' });
+    const fixtureMeshes = scene.meshes
+      .slice(meshesBeforeFixture)
+      .filter((mesh) => mesh.getTotalVertices() > 0);
+    if (fixtureMeshes.length === 0) {
+      throw new Error('Babylon.js loaded the GLB container but found no renderable mesh.');
+    }
+    fixtureMeshes.forEach((mesh) => {
+      mesh.position.set(0, 0.15, 3.2);
+      mesh.scaling.scaleInPlace(0.68);
+      shadows.addShadowCaster(mesh);
+    });
+    stage.dataset.glbLoaded = 'true';
   } catch (error) {
     scene.dispose();
     engine.dispose();
     throw error;
   } finally {
-    URL.revokeObjectURL(assetBlobUrl);
+    if (assetBlobUrl) URL.revokeObjectURL(assetBlobUrl);
   }
-  const fixtureMeshes = scene.meshes.filter((mesh) => mesh.name === 'SYN.js Sample GLB Cube');
-  fixtureMeshes.forEach((mesh) => {
-    mesh.position.set(0, 0.15, 3.2);
-    mesh.scaling.scaleInPlace(0.68);
-    shadows.addShadowCaster(mesh);
-  });
   setStatus('Scene and shared GLB fixture loaded. Drag to orbit; auto-animation is enabled.', backend);
   engine.runRenderLoop(() => {
     const time = performance.now();
@@ -366,6 +382,7 @@ async function restart() {
   }
   clearError();
   resetMetrics();
+  stage.dataset.glbLoaded = 'false';
   stage.replaceChildren();
 
   try {
