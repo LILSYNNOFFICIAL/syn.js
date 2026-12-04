@@ -12,6 +12,9 @@ import { PointLight } from '@babylonjs/core/Lights/pointLight.js';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial.js';
 import { MeshBuilder } from '@babylonjs/core/Meshes/meshBuilder.js';
 import { ShadowGenerator } from '@babylonjs/core/Lights/Shadows/shadowGenerator.js';
+import { AppendSceneAsync } from '@babylonjs/core/Loading/sceneLoader.js';
+import '@babylonjs/loaders/glTF/index.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const stage = document.querySelector('#stage');
 const rendererSelect = document.querySelector('#renderer-select');
@@ -79,6 +82,18 @@ function checkCapabilities() {
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
 }
 
+async function loadSampleGlbBytes() {
+  const response = await fetch('/assets/synjs-sample.glb.b64');
+  if (!response.ok) throw new Error(`Unable to load shared GLB fixture (${response.status}).`);
+  const encoded = (await response.text()).trim();
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) {
+    bytes[index] = binary.charCodeAt(index);
+  }
+  return bytes.buffer;
+}
+
 function addThreeScene(scene) {
   scene.background = new THREE.Color(0x0b1428);
   scene.fog = new THREE.Fog(0x0b1428, 15, 38);
@@ -135,6 +150,17 @@ function disposeThreeScene(scene) {
 async function startThree() {
   const scene = new THREE.Scene();
   const objects = addThreeScene(scene);
+  try {
+    const assetBytes = await loadSampleGlbBytes();
+    const gltf = await new GLTFLoader().parseAsync(assetBytes, '/assets/');
+    gltf.scene.name = 'SYN.js shared GLB fixture';
+    gltf.scene.position.set(0, 0.15, 3.2);
+    gltf.scene.scale.setScalar(0.68);
+    scene.add(gltf.scene);
+  } catch (error) {
+    disposeThreeScene(scene);
+    throw error;
+  }
   const renderer = new WebGPURenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(stage.clientWidth, stage.clientHeight);
@@ -149,7 +175,7 @@ async function startThree() {
     throw error;
   }
   const backend = renderer.backend?.isWebGPUBackend ? 'WEBGPU' : 'THREE.JS';
-  setStatus('Scene running. Drag to rotate with pointer; auto-animation is enabled.', backend);
+  setStatus('Scene and shared GLB fixture loaded. Drag to rotate; auto-animation is enabled.', backend);
   let pointerDown = false;
   let previousX = 0;
   const onDown = (event) => { pointerDown = true; previousX = event.clientX; };
@@ -271,7 +297,24 @@ async function startBabylon() {
   shadows.addShadowCaster(box);
   shadows.addShadowCaster(torus);
   floor.receiveShadows = true;
-  setStatus('Scene running. Drag to orbit; auto-animation is enabled.', backend);
+  const assetBytes = await loadSampleGlbBytes();
+  const assetBlobUrl = URL.createObjectURL(new Blob([assetBytes], { type: 'model/gltf-binary' }));
+  try {
+    await AppendSceneAsync(assetBlobUrl, scene, { pluginExtension: '.glb' });
+  } catch (error) {
+    scene.dispose();
+    engine.dispose();
+    throw error;
+  } finally {
+    URL.revokeObjectURL(assetBlobUrl);
+  }
+  const fixtureMeshes = scene.meshes.filter((mesh) => mesh.name === 'SYN.js Sample GLB Cube');
+  fixtureMeshes.forEach((mesh) => {
+    mesh.position.set(0, 0.15, 3.2);
+    mesh.scaling.scaleInPlace(0.68);
+    shadows.addShadowCaster(mesh);
+  });
+  setStatus('Scene and shared GLB fixture loaded. Drag to orbit; auto-animation is enabled.', backend);
   engine.runRenderLoop(() => {
     const time = performance.now();
     sphere.rotation.y = time * 0.00035;
