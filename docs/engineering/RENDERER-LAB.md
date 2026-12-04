@@ -1,0 +1,80 @@
+# SYN.js Phase 0 Renderer Lab
+
+**Status:** Experimental comparison harness. Not a production engine, benchmark suite, or architecture decision.
+
+## Purpose
+
+This repository-root Vite app provides a repeatable starting scene for comparing two mature framework candidates:
+
+- Three.js `WebGPURenderer`, which can select WebGPU and fall back to WebGL2.
+- Babylon.js, which is initialized with WebGPU when available and falls back to its WebGL engine if initialization fails.
+
+A separate capability snapshot reports whether the browser exposes `navigator.gpu` and whether a WebGL2 context can be created. The capability snapshot is not a guarantee that a GPU adapter/device can be acquired or that a selected renderer will initialize.
+
+## Run locally
+
+Requirements: Node.js `^20.19.0 || >=22.12.0`.
+
+```bash
+npm install
+npm run dev
+```
+
+Open the local URL printed by Vite. Use the renderer selector to switch implementations. The app rebuilds the scene on each selection.
+
+Production build:
+
+```bash
+npm run build
+npm run preview
+```
+
+## Scene
+
+Both framework adapters construct a similar scene:
+- Perspective/orbit camera.
+- Ground plane.
+- PBR sphere, metallic box, and pink torus knot.
+- Pedestal and directional/hemispheric lighting.
+- Continuous low-complexity animation.
+- Resize handling and interactive camera control.
+
+The implementations are intentionally comparable, not pixel-identical. Differences in lighting models, tone mapping, shadows, defaults, and renderer internals mean the displayed frame and counters must not be treated as an apples-to-apples performance result.
+
+## Diagnostics
+
+The UI reports a smoothed frame-interval estimate and rough scene counters. These are development indicators only:
+- The displayed FPS is derived from JavaScript frame callback intervals, not a GPU timer.
+- Three.js draw calls use `renderer.info.render.calls`; its active mesh counter is the scene child count, not a GPU-visible active draw count.
+- Babylon's active-mesh count and mesh count are framework scene counters, not directly equivalent to Three.js draw calls.
+- Browser scheduling, tab visibility, thermal state, GPU load, and device pixel ratio affect readings.
+- No memory or GPU frame-time measurements are currently collected.
+
+Do not compare numbers across framework adapters as though they were the same metric.
+
+## Known scope limits
+
+- Native WebGPU is capability-probed but does not yet render the shared scene. A custom native WebGPU renderer would be a separate implementation with a substantial shader, buffer, camera, and resource-management workload.
+- GLB loading, texture environment maps, deterministic scripted camera paths, and standardized benchmark automation are not included in this first slice.
+- WebGPU-to-WebGL fallback paths are not feature-identical by definition and must be tested explicitly.
+- No mobile or older-device tests have been run by adding this harness.
+- This app is not a distributable SYN.js runtime and does not define the final public engine API.
+
+## Next validation work
+
+1. Install dependencies and generate/commit the lockfile using the selected supported Node version.
+2. Run the production build and resolve any compile errors.
+3. Test both adapters in a current desktop browser with WebGPU enabled and with WebGPU disabled/forced fallback.
+4. Test a mobile browser/device and record exact device, OS, browser, GPU, viewport, and outcomes.
+5. Add GLB loading through equivalent loader paths and use one identical local GLB file.
+6. Build a standardized benchmark protocol and record CPU/GPU frame time, startup, bundle, and memory independently.
+7. Implement a native WebGPU baseline only if it is scoped to a comparable scene and can be maintained fairly.
+8. Update ADR-0001 only when the evidence is sufficient.
+
+## Current dependency pins
+
+- `three@0.187.0` (MIT)
+- `@babylonjs/core@9.38.1` (Apache-2.0)
+- `vite@8.4.1` (MIT)
+
+These versions are pinned to make this experiment reproducible. Re-evaluate versions before production use.
