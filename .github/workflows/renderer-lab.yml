@@ -43,6 +43,10 @@ jobs:
         run: npm ci
       - name: Build renderer lab
         run: npm run build
+      - name: Install Chromium for browser smoke tests
+        run: npx playwright install --with-deps chromium
+      - name: Run renderer browser smoke tests
+        run: npm run test:browser
       - name: Upload build output and generated lockfile
         uses: actions/upload-artifact@v4
         with:
