@@ -91,3 +91,10 @@ These versions are pinned to make this experiment reproducible. Re-evaluate vers
 ### CI checkout diagnosis and mitigation — 2026-12-04
 
 The GitHub Actions job log identified the earlier checkout failure precisely: `actions/checkout@v4` attempted to fetch the event commit SHA as a remote ref, and GitHub returned `fatal: couldn't find remote ref <sha>`. The dependency install and Vite build therefore never started. The workflow now explicitly checks out the event's branch ref (or the pull request head branch) rather than passing the event SHA as the fetch ref. A new CI run was queued for commit `d3c2a955`; its final result must be checked before declaring the build verified.
+
+
+### Root cause of GitHub Actions checkout failures — 2026-12-04
+
+A subsequent job log showed the underlying incompatibility: `fatal: mismatched algorithms: client sha1; server sha256`. The repository uses Git's SHA-256 object format, while the hosted checkout action initialized a SHA-1 worktree. Changing the checkout ref to a branch name exposed this object-format mismatch; it did not solve it.
+
+The workflow now avoids Git checkout entirely. It downloads the exact source archive for the push commit or pull-request head SHA through the GitHub REST API, unpacks it into the workspace, then runs the Node setup, dependency installation, and Vite build. This is sufficient for the current build workflow, which does not need Git history. A new CI run must confirm that archive download, install, and build all succeed.
