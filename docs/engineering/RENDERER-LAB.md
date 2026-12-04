@@ -78,3 +78,11 @@ Do not compare numbers across framework adapters as though they were the same me
 - `vite@8.4.1` (MIT)
 
 These versions are pinned to make this experiment reproducible. Re-evaluate versions before production use.
+
+
+## Verification log — 2026-12-04
+
+- The first recorded GitHub Actions run for the lab failed during the `actions/checkout@v4` step. Node setup, dependency installation, and the Vite build were skipped. This is an infrastructure/checkout-stage failure, not evidence that the application build passed or failed.
+- No local browser execution, mobile-device run, or production build has been completed in this environment.
+- A lifecycle fix now disposes Three.js scene resources if renderer initialization fails, ignores stale asynchronous renderer initializations after a backend switch, and removes an invalid undeclared assignment in the unload handler that previously prevented cleanup.
+- Re-run CI on the updated renderer-lab branch. Treat the build as unverified until the dependency-install and build steps complete successfully.
