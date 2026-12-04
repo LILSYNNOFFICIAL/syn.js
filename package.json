@@ -1,0 +1,22 @@
+{
+  "name": "synjs-renderer-lab",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "SYN.js Phase 0 renderer comparison prototype",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.38.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.1"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  }
+}
