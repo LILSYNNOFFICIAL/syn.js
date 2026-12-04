@@ -14,6 +14,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Check the source branch directly. The synthetic pull/<number>/merge
+          # ref can disappear while a draft PR is being updated, causing checkout
+          # to fail before dependency installation or the build can run.
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
