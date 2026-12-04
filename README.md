@@ -74,6 +74,7 @@ There is no installable engine package or working editor release yet. During the
 - [Architecture decisions](docs/decisions/)
 - [Contributing guide](CONTRIBUTING.md)
 - [Agent instructions](AGENTS.md)
+- [Codex project skill](.agents/skills/synjs-engine-development/SKILL.md)
 - [Security policy](SECURITY.md)
 
 ## Development principles
