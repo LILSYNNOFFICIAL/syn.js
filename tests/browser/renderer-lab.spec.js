@@ -2,7 +2,11 @@ import { expect, test } from '@playwright/test';
 
 test('both adapters render the shared GLB fixture through WebGL2 fallback', async ({ page }) => {
   const pageErrors = [];
+  const consoleErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
 
   // Force the compatibility path so this test does not depend on WebGPU
   // availability on the hosted CI runner.
@@ -33,7 +37,15 @@ test('both adapters render the shared GLB fixture through WebGL2 fallback', asyn
   await expect(backend).toHaveText('THREE.JS');
 
   await page.locator('#renderer-select').selectOption('babylon');
-  await expect(backend).toHaveText('BABYLON WEBGL2', { timeout: 90_000 });
+  await page.waitForFunction(() => {
+    const value = document.querySelector('#backend-badge')?.textContent;
+    return value === 'BABYLON WEBGL2' || value === 'ERROR';
+  }, { timeout: 90_000 });
+  if (await backend.textContent() === 'ERROR') {
+    const errorText = await page.locator('#error-panel').textContent();
+    throw new Error(`Babylon initialization failed: ${errorText}\nConsole errors: ${consoleErrors.join(' | ')}\nPage errors: ${pageErrors.join(' | ')}`);
+  }
+  await expect(backend).toHaveText('BABYLON WEBGL2');
   await expect(status).toContainText('Scene and shared GLB fixture loaded');
   await expect(stage).toHaveAttribute('data-glb-loaded', 'true');
   await expect(canvas).toBeVisible();
