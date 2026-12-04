@@ -220,6 +220,8 @@ async function startThree() {
 }
 
 async function startBabylon() {
+  // Scene loading relies on Babylon's default loading-screen side effect.
+  await import('@babylonjs/core/Loading/loadingScreen.js');
   // Babylon's substantial engine modules are split into on-demand chunks.
   const [
     { Engine: BabylonEngine },
