@@ -110,3 +110,20 @@ The lab now loads one shared glTF 2.0 binary fixture in both adapters. The fixtu
 - This validates the fixture's outer GLB header and ensures both adapters receive the same bytes. It does not prove either loader successfully rendered the model until the browser test is run.
 
 The fixture is a loader smoke-test asset, not a representative production benchmark model. CI build results for the commits adding the fixture and loaders are pending at the time of this note.
+
+
+## Lazy-loading and build-size observation — 2026-12-04
+
+The first combined static-import build produced a 3,580,631-byte main JavaScript entry (907,833 bytes gzip). The adapters were then changed to dynamic imports so only the selected renderer is loaded after the page shell starts.
+
+On the resulting GitHub Actions build artifact for commit `814ac3f8`:
+
+- Initial JavaScript entry: 16,088 bytes (6,542 bytes gzip).
+- Initial stylesheet: 4,142 bytes (1,583 bytes gzip).
+- Total emitted `dist/` assets: 5,871,523 bytes across 319 files.
+- Largest lazy chunks include the Babylon glTF loader (932,966 bytes) and Three.js WebGPU renderer (733,631 bytes). These are loaded only when their corresponding renderer is selected; the total distribution still contains both adapters and is not the final engine runtime size.
+- The initial JavaScript entry gzip size is approximately 99.28% smaller than the earlier combined entry. This is a static build-size comparison, not a runtime speed or frame-rate benchmark.
+
+CI completed successfully, including source archive download, dependency installation, production build, and artifact upload: [run 47429066890](https://github.com/LILSYNNOFFICIAL/syn.js/actions/runs/47429066890). The artifact includes `dist/` and the generated `package-lock.json` and is retained for seven days.
+
+Next, profile selected-renderer download waterfalls and verify both loaders in a real browser before making runtime size or compatibility claims.
