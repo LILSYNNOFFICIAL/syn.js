@@ -86,3 +86,8 @@ These versions are pinned to make this experiment reproducible. Re-evaluate vers
 - No local browser execution, mobile-device run, or production build has been completed in this environment.
 - A lifecycle fix now disposes Three.js scene resources if renderer initialization fails, ignores stale asynchronous renderer initializations after a backend switch, and removes an invalid undeclared assignment in the unload handler that previously prevented cleanup.
 - Re-run CI on the updated renderer-lab branch. Treat the build as unverified until the dependency-install and build steps complete successfully.
+
+
+### CI checkout diagnosis and mitigation — 2026-12-04
+
+The GitHub Actions job log identified the earlier checkout failure precisely: `actions/checkout@v4` attempted to fetch the event commit SHA as a remote ref, and GitHub returned `fatal: couldn't find remote ref <sha>`. The dependency install and Vite build therefore never started. The workflow now explicitly checks out the event's branch ref (or the pull request head branch) rather than passing the event SHA as the fetch ref. A new CI run was queued for commit `d3c2a955`; its final result must be checked before declaring the build verified.
