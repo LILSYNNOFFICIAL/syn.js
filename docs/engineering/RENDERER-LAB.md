@@ -83,13 +83,12 @@ CI installs Chromium with its system dependencies and runs the same test after t
 
 ## Next validation work
 
-1. Confirm the new Playwright smoke test passes in GitHub Actions.
-2. Run the lab in a current desktop browser with WebGPU enabled and record the actual backend selected by each adapter.
-3. Repeat on a desktop with WebGPU disabled to verify fallback behavior outside headless CI.
-4. Test a physical mobile device and record exact device, OS, browser, GPU, viewport, and outcomes.
-5. Build a standardized benchmark protocol and record CPU/GPU frame time, startup, bundle, and memory independently.
-6. Implement a native WebGPU baseline only if it can be scoped to a comparable scene and maintained fairly.
-7. Update ADR-0001 only when the evidence is sufficient.
+1. Run the lab in a current desktop browser with WebGPU enabled and record the actual backend selected by each adapter.
+2. Repeat on a desktop with WebGPU disabled to verify fallback behavior outside headless CI.
+3. Test a physical mobile device and record exact device, OS, browser, GPU, viewport, and outcomes.
+4. Build a standardized benchmark protocol and record CPU/GPU frame time, startup, bundle, and memory independently.
+5. Implement a native WebGPU baseline only if it can be scoped to a comparable scene and maintained fairly.
+6. Update ADR-0001 only when the evidence is sufficient.
 
 ## Current dependency pins
 
@@ -154,5 +153,13 @@ Next, profile selected-renderer download waterfalls and verify both loaders in a
 - Added a Chromium browser test that forces the WebGL2 compatibility path for both framework adapters.
 - The application records a `data-glb-loaded` state only after each loader has returned at least one renderable mesh; Babylon also disposes its scene and engine if fixture retrieval or parsing fails.
 - CI now installs Playwright Chromium and runs `npm run test:browser` after the production build.
-- The test result is pending the GitHub Actions run triggered by these commits. Do not treat browser validation as passed until that run completes successfully.
+- GitHub Actions run [47435396240](https://github.com/LILSYNNOFFICIAL/syn.js/actions/runs/47435396240) passed the production build and Playwright Chromium smoke test for both adapters using the WebGL2 fallback path.
 - Headless CI coverage does not replace a real desktop browser test, a physical mobile-device test, WebGPU-specific validation, or controlled performance measurement.
+
+
+### Browser smoke-test findings and fix
+
+- The first headless browser run confirmed that the Three.js GLB/fallback path initialized, then exposed a Babylon.js runtime failure: its default `LoadingScreen` side effect had not been imported before scene loading.
+- Added the documented side-effect import before dynamically loading Babylon scene-loader modules.
+- The passing run [47435396240](https://github.com/LILSYNNOFFICIAL/syn.js/actions/runs/47435396240) now verifies both adapters, both GLB loader paths, WebGL2 fallback selection, and adapter switching in Chromium with SwiftShader.
+- This is real browser execution in headless CI, but it is not evidence for physical desktop/mobile GPUs or WebGPU operation.
