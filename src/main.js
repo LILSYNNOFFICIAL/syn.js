@@ -86,6 +86,8 @@ function addThreeScene(scene) {
   scene.add(new THREE.HemisphereLight(0xb9d7ff, 0x20243d, 2.0));
   const key = new THREE.DirectionalLight(0xffe2c2, 3.2);
   key.position.set(-5, 9, 6);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
   scene.add(key);
   const fill = new THREE.PointLight(0x6f79ff, 22, 18);
   fill.position.set(5, 3, -3);
@@ -94,6 +96,7 @@ function addThreeScene(scene) {
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(32, 32), new THREE.MeshStandardMaterial({ color: 0x18243a, roughness: 0.92, metalness: 0.05 }));
   floor.rotation.x = -Math.PI / 2;
   floor.position.y = -0.04;
+  floor.receiveShadow = true;
   scene.add(floor);
 
   const material = new THREE.MeshStandardMaterial({ color: 0xd9e4ff, metalness: 0.25, roughness: 0.28 });
@@ -101,12 +104,15 @@ function addThreeScene(scene) {
   const pink = new THREE.MeshStandardMaterial({ color: 0xff4eaa, metalness: 0.18, roughness: 0.32 });
   const sphere = new THREE.Mesh(new THREE.SphereGeometry(1.15, 48, 32), material);
   sphere.position.set(0, 1.25, 0);
+  sphere.castShadow = true;
   scene.add(sphere);
   const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 1.5), gold);
   box.position.set(-3, 0.75, -0.4);
+  box.castShadow = true;
   scene.add(box);
   const torus = new THREE.Mesh(new THREE.TorusKnotGeometry(0.78, 0.24, 120, 16), pink);
   torus.position.set(3, 1.15, 0);
+  torus.castShadow = true;
   scene.add(torus);
   const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.65, 1.8, 0.28, 64), new THREE.MeshStandardMaterial({ color: 0x263754, metalness: 0.45, roughness: 0.38 }));
   pedestal.position.y = 0.14;
@@ -120,7 +126,7 @@ async function startThree() {
   const renderer = new WebGPURenderer({ antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(stage.clientWidth, stage.clientHeight);
-  renderer.shadowMap.enabled = false;
+  renderer.shadowMap.enabled = true;
   stage.replaceChildren(renderer.domElement);
   setStatus('Initializing Three.js WebGPU renderer with automatic WebGL2 fallback…');
   try {
@@ -211,6 +217,9 @@ async function startBabylon() {
   const key = new DirectionalLight('key', new BabylonVector3(0.4, -1, -0.5), scene);
   key.position = new BabylonVector3(-5, 9, 6);
   key.intensity = 2.1;
+  const fill = new PointLight('fill', new BabylonVector3(5, 3, -3), scene);
+  fill.diffuse = new Color3(0.44, 0.47, 1);
+  fill.intensity = 1.1;
 
   const floor = MeshBuilder.CreateGround('floor', { width: 32, height: 32 }, scene);
   const floorMat = new PBRMaterial('floor-material', scene);
@@ -262,7 +271,7 @@ async function startBabylon() {
     box.rotation.y = time * 0.00022;
     torus.rotation.x = time * 0.00018;
     scene.render();
-    updateStats(time, scene.getActiveMeshes().length, scene.meshes.length);
+    updateStats(time, Number.NaN, scene.meshes.length);
   });
   const onResize = () => engine.resize();
   const resizeObserver = new ResizeObserver(onResize);
