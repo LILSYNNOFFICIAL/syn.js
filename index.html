@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080b14" />
+    <meta name="description" content="SYN.js Phase 0 renderer comparison lab." />
+    <title>SYN.js Renderer Lab</title>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="SYN.js Renderer Lab home">
+          <span class="brand-mark">S</span>
+          <span>SYN<span class="brand-dot">.</span>js <small>RENDERER LAB</small></span>
+        </a>
+        <div class="phase-tag">PHASE 0 · EXPERIMENTAL</div>
+      </header>
+
+      <section class="intro">
+        <p class="eyebrow">SYNOVA MEDIA / ENGINEERING</p>
+        <h1>One scene. <span>Multiple renderers.</span></h1>
+        <p class="lede">A controlled starting point for evaluating browser rendering foundations. This lab is an engineering prototype, not a performance benchmark or a renderer decision.</p>
+      </section>
+
+      <section class="toolbar" aria-label="Renderer controls">
+        <label for="renderer-select">Rendering candidate</label>
+        <select id="renderer-select">
+          <option value="three">Three.js WebGPURenderer (WebGPU / WebGL2 fallback)</option>
+          <option value="babylon">Babylon.js (WebGPU / WebGL2 fallback)</option>
+        </select>
+        <button id="reset-scene" type="button">Reset scene</button>
+      </section>
+
+      <section class="stage-wrap">
+        <div id="stage" class="stage" aria-label="Interactive 3D comparison scene"></div>
+        <div class="stage-hud">
+          <span id="backend-badge" class="badge">INITIALIZING</span>
+          <span id="status-message" role="status">Starting renderer…</span>
+        </div>
+        <div id="error-panel" class="error-panel" hidden></div>
+      </section>
+
+      <section class="metrics" aria-label="Live diagnostics">
+        <article><span>FPS (smoothed)</span><strong id="fps">—</strong></article>
+        <article><span>Frame interval</span><strong id="frame-time">—</strong></article>
+        <article><span>Draw calls (Three.js only)</span><strong id="draw-calls">—</strong></article>
+        <article><span>Scene meshes / objects</span><strong id="active-meshes">—</strong></article>
+      </section>
+
+      <section class="notes-grid">
+        <article class="note-card">
+          <h2>What this prototype tests</h2>
+          <ul>
+            <li>Renderer initialization and backend selection.</li>
+            <li>A repeatable PBR scene with the same object layout.</li>
+            <li>Animation, resize handling, and teardown/restart.</li>
+            <li>Basic live diagnostics for follow-up measurement.</li>
+          </ul>
+        </article>
+        <article class="note-card">
+          <h2>What it does not prove</h2>
+          <ul>
+            <li>Cross-device performance or low-end hardware support.</li>
+            <li>Visual parity between rendering implementations.</li>
+            <li>Production bundle size or tree-shaken runtime size.</li>
+            <li>Native WebGPU performance against a custom renderer.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="compat-card">
+        <div>
+          <p class="eyebrow">BROWSER CAPABILITY SNAPSHOT</p>
+          <h2>WebGPU availability</h2>
+          <p id="gpu-status">Checking browser capability…</p>
+        </div>
+        <div class="capability-pills">
+          <span id="webgpu-pill" class="cap-pill">WebGPU: checking</span>
+          <span id="webgl2-pill" class="cap-pill">WebGL2: checking</span>
+        </div>
+      </section>
+
+      <footer>© 2026 SYNOVA Media · SYN.js is under active development · No benchmark claims are made by this demo.</footer>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

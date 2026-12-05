@@ -1,0 +1,55 @@
+name: Renderer Lab CI
+
+on:
+  push:
+    branches: [main, phase-0-renderer-lab]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # This repository uses Git's SHA-256 object format. actions/checkout
+      # initializes a SHA-1 worktree and cannot fetch this repository format.
+      # Download the GitHub source archive instead; the build does not need .git.
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          curl --fail --location --retry 3 \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/zipball/$SOURCE_REF" \
+            --output "$RUNNER_TEMP/synjs-source.zip"
+          mkdir -p "$RUNNER_TEMP/synjs-source"
+          unzip -q "$RUNNER_TEMP/synjs-source.zip" -d "$RUNNER_TEMP/synjs-source"
+          source_dir="$(find "$RUNNER_TEMP/synjs-source" -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$source_dir"
+          cp -a "$source_dir"/. "$GITHUB_WORKSPACE"/
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify reproducible dependency installation
+        run: npm ci
+      - name: Build renderer lab
+        run: npm run build
+      - name: Install Chromium for browser smoke tests
+        run: npx playwright install --with-deps chromium
+      - name: Run renderer browser smoke tests
+        run: npm run test:browser
+      - name: Upload production build output
+        uses: actions/upload-artifact@v4
+        with:
+          name: synjs-renderer-lab-build
+          path: |
+            dist/
+          if-no-files-found: error
+          retention-days: 7

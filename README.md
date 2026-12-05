@@ -69,6 +69,7 @@ The exact boundaries and third-party dependencies will be decided through docume
 
 There is no installable engine package or working editor release yet. During the initial phase, follow the roadmap and architecture documents before attempting to build a game with SYN.js.
 
+- [Experimental renderer lab](docs/engineering/RENDERER-LAB.md)
 - [Development roadmap](docs/ROADMAP.md)
 - [Architecture overview](docs/architecture/OVERVIEW.md)
 - [Architecture decisions](docs/decisions/)
