@@ -58,3 +58,34 @@ test('both adapters render the shared GLB fixture through WebGL2 fallback', asyn
 
   expect(pageErrors).toEqual([]);
 });
+
+
+test('a superseded Three.js load cannot replace the active Babylon canvas', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'gpu', { configurable: true, value: undefined });
+  });
+  let releaseFirstFixture;
+  let signalFirstFixture;
+  const firstFixtureRequested = new Promise((resolve) => { signalFirstFixture = resolve; });
+  const firstFixtureGate = new Promise((resolve) => { releaseFirstFixture = resolve; });
+  let fixtureRequests = 0;
+  await page.route('**/assets/synjs-sample.glb.b64', async (route) => {
+    fixtureRequests += 1;
+    if (fixtureRequests === 1) {
+      signalFirstFixture();
+      await firstFixtureGate;
+    }
+    await route.continue();
+  });
+
+  await page.goto('/');
+  await firstFixtureRequested;
+  await page.locator('#renderer-select').selectOption('babylon');
+  await expect(page.locator('#backend-badge')).toHaveText('BABYLON WEBGL2', { timeout: 90_000 });
+  await expect(page.locator('#stage')).toHaveAttribute('data-glb-loaded', 'true');
+  releaseFirstFixture();
+  await page.waitForTimeout(250);
+  await expect(page.locator('#backend-badge')).toHaveText('BABYLON WEBGL2');
+  await expect(page.locator('#stage canvas')).toHaveCount(1);
+  await expect(page.locator('#stage')).toHaveAttribute('data-glb-loaded', 'true');
+});
