@@ -16,7 +16,7 @@ A separate capability snapshot reports whether the browser exposes `navigator.gp
 Requirements: Node.js `^20.19.0 || >=22.12.0`.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
@@ -45,7 +45,7 @@ The implementations are intentionally comparable, not pixel-identical. Differenc
 
 The UI reports a smoothed frame-interval estimate and rough scene counters. These are development indicators only:
 - The displayed FPS is derived from JavaScript frame callback intervals, not a GPU timer.
-- Three.js draw calls use `renderer.info.render.calls`; its active mesh counter is the scene child count, not a GPU-visible active draw count.
+- Three.js reports the per-frame draw-call count from `renderer.info.render.drawCalls`; its active mesh counter is the scene child count, not a GPU-visible active draw count.
 - Babylon's active-mesh count and mesh count are framework scene counters, not directly equivalent to Three.js draw calls.
 - Browser scheduling, tab visibility, thermal state, GPU load, and device pixel ratio affect readings.
 - No memory or GPU frame-time measurements are currently collected.
@@ -163,3 +163,11 @@ Next, profile selected-renderer download waterfalls and verify both loaders in a
 - Added the documented side-effect import before dynamically loading Babylon scene-loader modules.
 - The passing run [47435396240](https://github.com/LILSYNNOFFICIAL/syn.js/actions/runs/47435396240) now verifies both adapters, both GLB loader paths, WebGL2 fallback selection, and adapter switching in Chromium with SwiftShader.
 - This is real browser execution in headless CI, but it is not evidence for physical desktop/mobile GPUs or WebGPU operation.
+
+
+## Independent review fixes — 2026-12-05
+
+- Renderer initialization now receives a generation token. Both adapters verify ownership after asynchronous imports, fixture fetch/parse, and renderer initialization before replacing the stage canvas or writing shared status/fixture state. Superseded instances are cleaned up rather than detaching the currently selected renderer.
+- Three.js initialization cleanup awaits the asynchronous renderer disposal in a guarded block, preserving the original initialization error if cleanup also fails.
+- The Three.js diagnostics now read `renderer.info.render.drawCalls`, rather than the cumulative render-invocation counter.
+- Normal CI runs `npm ci` against the committed lockfile directly. Automatic lockfile mutation was removed from the workflow to prevent a stale run from overwriting a newer branch lockfile. Dependency changes must update `package-lock.json` in the same reviewed commit.
