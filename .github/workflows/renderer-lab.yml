@@ -45,7 +45,7 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Run renderer browser smoke tests
         run: npm run test:browser
-      - name: Upload build output and generated lockfile
+      - name: Upload production build output
         uses: actions/upload-artifact@v4
         with:
           name: synjs-renderer-lab-build
