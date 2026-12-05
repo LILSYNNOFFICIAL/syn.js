@@ -149,10 +149,12 @@ async function startThree(generation) {
   assertCurrentGeneration(generation);
   const scene = new THREE.Scene();
   const objects = addThreeScene(scene, THREE);
+  let fixtureScene;
   try {
     const assetBytes = await loadSampleGlbBytes();
     assertCurrentGeneration(generation);
     const gltf = await new GLTFLoader().parseAsync(assetBytes, '/assets/');
+    fixtureScene = gltf.scene;
     assertCurrentGeneration(generation);
     let fixtureMeshCount = 0;
     gltf.scene.traverse((object) => {
@@ -166,6 +168,7 @@ async function startThree(generation) {
     gltf.scene.scale.setScalar(0.68);
     scene.add(gltf.scene);
   } catch (error) {
+    if (fixtureScene && fixtureScene.parent !== scene) disposeThreeScene(fixtureScene);
     disposeThreeScene(scene);
     throw error;
   }
@@ -225,14 +228,14 @@ async function startThree(generation) {
   };
   renderer.setAnimationLoop(render);
   return {
-    dispose() {
+    async dispose() {
       renderer.setAnimationLoop(null);
       observer.disconnect();
       renderer.domElement.removeEventListener('pointerdown', onDown);
       renderer.domElement.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       disposeThreeScene(scene);
-      renderer.dispose();
+      await renderer.dispose();
     }
   };
 }
@@ -404,9 +407,15 @@ async function startBabylon(generation) {
 async function restart() {
   const generation = ++rendererGeneration;
   if (active) {
-    active.dispose();
+    const previous = active;
     active = null;
+    try {
+      await previous.dispose();
+    } catch (error) {
+      console.warn('Previous renderer cleanup failed while switching backends.', error);
+    }
   }
+  if (!isCurrentGeneration(generation)) return;
   clearError();
   resetMetrics();
   stage.dataset.glbLoaded = 'false';
@@ -417,7 +426,7 @@ async function restart() {
     // A renderer can finish asynchronous initialization after the user has
     // already selected another backend. Dispose stale instances immediately.
     if (generation !== rendererGeneration) {
-      next.dispose();
+      await next.dispose();
       return;
     }
     active = next;
@@ -432,8 +441,9 @@ rendererSelect.addEventListener('change', restart);
 resetButton.addEventListener('click', restart);
 window.addEventListener('beforeunload', () => {
   rendererGeneration += 1;
-  active?.dispose();
+  const previous = active;
   active = null;
+  if (previous) Promise.resolve(previous.dispose()).catch((error) => console.warn('Renderer cleanup during unload failed.', error));
 });
 checkCapabilities();
 restart();
