@@ -29,6 +29,14 @@ function showError(error) {
   setStatus('Renderer failed to initialize', 'ERROR');
 }
 function clearError() { errorPanel.hidden = true; errorPanel.textContent = ''; }
+function isCurrentGeneration(generation) { return generation === rendererGeneration; }
+function assertCurrentGeneration(generation) {
+  if (!isCurrentGeneration(generation)) {
+    const error = new Error('Renderer initialization was superseded by a newer selection.');
+    error.name = 'AbortError';
+    throw error;
+  }
+}
 function resizeCanvas(canvas, pixelRatio = 1) {
   const rect = stage.getBoundingClientRect();
   canvas.width = Math.max(1, Math.floor(rect.width * pixelRatio));
@@ -131,18 +139,21 @@ function disposeThreeScene(scene) {
   });
 }
 
-async function startThree() {
+async function startThree(generation) {
   // Load only the selected renderer so the initial application bundle stays small.
   const [THREE, { WebGPURenderer }, { GLTFLoader }] = await Promise.all([
     import('three'),
     import('three/webgpu'),
     import('three/addons/loaders/GLTFLoader.js')
   ]);
+  assertCurrentGeneration(generation);
   const scene = new THREE.Scene();
   const objects = addThreeScene(scene, THREE);
   try {
     const assetBytes = await loadSampleGlbBytes();
+    assertCurrentGeneration(generation);
     const gltf = await new GLTFLoader().parseAsync(assetBytes, '/assets/');
+    assertCurrentGeneration(generation);
     let fixtureMeshCount = 0;
     gltf.scene.traverse((object) => {
       if (object.isMesh) fixtureMeshCount += 1;
@@ -154,7 +165,6 @@ async function startThree() {
     gltf.scene.position.set(0, 0.15, 3.2);
     gltf.scene.scale.setScalar(0.68);
     scene.add(gltf.scene);
-    stage.dataset.glbLoaded = 'true';
   } catch (error) {
     disposeThreeScene(scene);
     throw error;
@@ -163,17 +173,25 @@ async function startThree() {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.setSize(stage.clientWidth, stage.clientHeight);
   renderer.shadowMap.enabled = true;
-  stage.replaceChildren(renderer.domElement);
-  setStatus('Initializing Three.js WebGPU renderer with automatic WebGL2 fallback…');
+  let backend;
   try {
+    assertCurrentGeneration(generation);
+    setStatus('Initializing Three.js WebGPU renderer with automatic WebGL2 fallback…');
     await renderer.init();
+    assertCurrentGeneration(generation);
+    backend = renderer.backend?.isWebGPUBackend ? 'WEBGPU' : 'THREE.JS';
+    stage.replaceChildren(renderer.domElement);
+    stage.dataset.glbLoaded = 'true';
+    setStatus('Scene and shared GLB fixture loaded. Drag to rotate; auto-animation is enabled.', backend);
   } catch (error) {
     disposeThreeScene(scene);
-    renderer.dispose();
+    try {
+      await renderer.dispose();
+    } catch (cleanupError) {
+      console.warn('Three.js cleanup after initialization failure also failed.', cleanupError);
+    }
     throw error;
   }
-  const backend = renderer.backend?.isWebGPUBackend ? 'WEBGPU' : 'THREE.JS';
-  setStatus('Scene and shared GLB fixture loaded. Drag to rotate; auto-animation is enabled.', backend);
   let pointerDown = false;
   let previousX = 0;
   const onDown = (event) => { pointerDown = true; previousX = event.clientX; };
@@ -203,7 +221,7 @@ async function startThree() {
     objects.box.rotation.y = time * 0.00022;
     objects.torus.rotation.x = time * 0.00018;
     renderer.render(scene, objects.camera);
-    updateStats(performance.now(), renderer.info.render.calls, scene.children.length);
+    updateStats(performance.now(), renderer.info.render.drawCalls, scene.children.length);
   };
   renderer.setAnimationLoop(render);
   return {
@@ -219,9 +237,10 @@ async function startThree() {
   };
 }
 
-async function startBabylon() {
+async function startBabylon(generation) {
   // Scene loading relies on Babylon's default loading-screen side effect.
   await import('@babylonjs/core/Loading/loadingScreen.js');
+  assertCurrentGeneration(generation);
   // Babylon's substantial engine modules are split into on-demand chunks.
   const [
     { Engine: BabylonEngine },
@@ -251,20 +270,22 @@ async function startBabylon() {
     import('@babylonjs/core/Loading/sceneLoader.js'),
     import('@babylonjs/loaders/glTF/index.js')
   ]);
+  assertCurrentGeneration(generation);
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-label', 'Babylon.js comparison scene');
-  stage.replaceChildren(canvas);
   let engine;
   let backend = 'BABYLON WEBGL2';
   if (navigator.gpu) {
     const webgpuEngine = new WebGPUEngine(canvas, { antialias: true, adaptToDeviceRatio: true });
     try {
       await webgpuEngine.initAsync();
+      assertCurrentGeneration(generation);
       engine = webgpuEngine;
       backend = 'BABYLON WEBGPU';
     } catch (error) {
-      console.warn('Babylon WebGPU initialization failed; trying WebGL2.', error);
       webgpuEngine.dispose();
+      if (!isCurrentGeneration(generation)) throw error;
+      console.warn('Babylon WebGPU initialization failed; trying WebGL2.', error);
     }
   }
   if (!engine) {
@@ -330,8 +351,10 @@ async function startBabylon() {
   let assetBlobUrl;
   try {
     const assetBytes = await loadSampleGlbBytes();
+    assertCurrentGeneration(generation);
     assetBlobUrl = URL.createObjectURL(new Blob([assetBytes], { type: 'model/gltf-binary' }));
     await AppendSceneAsync(assetBlobUrl, scene, { pluginExtension: '.glb' });
+    assertCurrentGeneration(generation);
     const fixtureMeshes = scene.meshes
       .slice(meshesBeforeFixture)
       .filter((mesh) => mesh.getTotalVertices() > 0);
@@ -343,7 +366,6 @@ async function startBabylon() {
       mesh.scaling.scaleInPlace(0.68);
       shadows.addShadowCaster(mesh);
     });
-    stage.dataset.glbLoaded = 'true';
   } catch (error) {
     scene.dispose();
     engine.dispose();
@@ -351,6 +373,9 @@ async function startBabylon() {
   } finally {
     if (assetBlobUrl) URL.revokeObjectURL(assetBlobUrl);
   }
+  assertCurrentGeneration(generation);
+  stage.replaceChildren(canvas);
+  stage.dataset.glbLoaded = 'true';
   setStatus('Scene and shared GLB fixture loaded. Drag to orbit; auto-animation is enabled.', backend);
   engine.runRenderLoop(() => {
     const time = performance.now();
@@ -388,7 +413,7 @@ async function restart() {
   stage.replaceChildren();
 
   try {
-    const next = rendererSelect.value === 'babylon' ? await startBabylon() : await startThree();
+    const next = rendererSelect.value === 'babylon' ? await startBabylon(generation) : await startThree(generation);
     // A renderer can finish asynchronous initialization after the user has
     // already selected another backend. Dispose stale instances immediately.
     if (generation !== rendererGeneration) {
