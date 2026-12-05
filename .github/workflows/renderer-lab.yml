@@ -37,8 +37,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Generate dependency lockfile
-        run: npm install --package-lock-only
       - name: Verify reproducible dependency installation
         run: npm ci
       - name: Build renderer lab
@@ -53,48 +51,5 @@ jobs:
           name: synjs-renderer-lab-build
           path: |
             dist/
-            package-lock.json
           if-no-files-found: error
           retention-days: 7
-
-  commit-lockfile:
-    if: github.event_name == 'push' && github.ref_name == 'phase-0-renderer-lab'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download generated lockfile
-        uses: actions/download-artifact@v4
-        with:
-          name: synjs-renderer-lab-build
-          path: artifact
-      - name: Commit lockfile only when it changes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET_BRANCH: ${{ github.ref_name }}
-        run: |
-          test -f artifact/package-lock.json
-          encoded="$(base64 -w 0 artifact/package-lock.json)"
-          response="$(curl --fail --silent --show-error \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/package-lock.json?ref=$TARGET_BRANCH" || true)"
-          current_sha="$(printf '%s' "$response" | jq -r '.sha // empty')"
-          current_content="$(printf '%s' "$response" | jq -r '.content // empty' | tr -d '\n')"
-          if [ "$current_content" = "$encoded" ]; then
-            echo "package-lock.json is already current; no commit needed."
-            exit 0
-          fi
-          payload="$(jq -n \
-            --arg message "build: add reproducible dependency lockfile" \
-            --arg content "$encoded" \
-            --arg branch "$TARGET_BRANCH" \
-            --arg sha "$current_sha" \
-            'if $sha == "" then {message:$message,content:$content,branch:$branch} else {message:$message,content:$content,branch:$branch,sha:$sha} end')"
-          curl --fail --silent --show-error --request PUT \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            --data "$payload" \
-            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/contents/package-lock.json"
