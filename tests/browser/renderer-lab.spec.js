@@ -56,11 +56,19 @@ test('both adapters render the shared GLB fixture through WebGL2 fallback', asyn
   await expect(stage).toHaveAttribute('data-glb-loaded', 'true');
   await expect(canvas).toBeVisible();
 
+  await expect(canvas).toHaveCount(1);
   expect(pageErrors).toEqual([]);
+  expect(consoleErrors).toEqual([]);
 });
 
 
 test('a superseded Three.js load cannot replace the active Babylon canvas', async ({ page }) => {
+  const pageErrors = [];
+  const consoleErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'gpu', { configurable: true, value: undefined });
   });
@@ -88,4 +96,6 @@ test('a superseded Three.js load cannot replace the active Babylon canvas', asyn
   await expect(page.locator('#backend-badge')).toHaveText('BABYLON WEBGL2');
   await expect(page.locator('#stage canvas')).toHaveCount(1);
   await expect(page.locator('#stage')).toHaveAttribute('data-glb-loaded', 'true');
+  expect(pageErrors).toEqual([]);
+  expect(consoleErrors).toEqual([]);
 });
